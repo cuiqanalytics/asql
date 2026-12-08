@@ -1,29 +1,44 @@
-# Intention cheatsheet (executive lens)
+# Intention cheatsheet — stakeholder lens
 
-Distilled from `docs/research/2026-08-27-analytical-intentions-and-visualizations.md`.
-Column-naming conventions and override syntax: see the `asql` skill's `reference.md`.
+Start with the analytical question. `trend` is the default only when the question is
+change over time. `comparison`, `ranking`, and `deviation` show values with
+`labels: true`; `funnel` and `waterfall` reject `labels`. Column naming and override
+syntax: see the `asql` skill's `reference.md`.
 
-| Analytical question | Intent | Use when | Common mistake to catch in review |
+| Question | Intent | Stakeholder default | Catch |
 |---|---|---|---|
-| How has this changed over time? | `trend` | A measure over dates. Add `target:` / `event:` reference lines so the chart makes the point, not just shows data. | >5-8 unfaceted series (spaghetti) — use `facet:` or filter to the segments that matter. |
-| Same, emphasising volume / cumulation | `area` | Single series, or stacked parts summing to a total. | Overlapping (non-stacked) multi-series area — misleads on magnitude. |
-| How big, across a few categories? | `comparison` | 3-12 categories on one measure. | Bars not starting at zero; unsorted when there's no natural order. |
-| Who's top / bottom? | `ranking` | Ordered top-N. Sort in SQL (`ORDER BY ... LIMIT`). | Using it when you mean "compare magnitudes" (that's `comparison`). |
-| How far above/below plan / last year? | `deviation` | Deviation from a reference. Pass `actual - plan AS value` (signed). | Showing raw actual vs. raw plan as two bars — the gap is the story, show the gap. |
-| How does the total break down? | `composition` | Parts of a whole. Emits a pie only for ≤3 slices, a 100%-stacked bar for 4+, a stacked area if a date column is present. | Pie with 4+ slices (asql now avoids this). A row of pies over time — that's the stacked-area case. |
-| How is one number spread? | `distribution` | One numeric column, histogram. | Feeding it a category column — asql now returns a diagnostic; use `boxplot` for grouped spread. |
-| How does spread differ by group? | `boxplot` | A measure per category. | Using it with n < ~10 per group — too few points to read a box. |
-| Do these two move together? | `relationship` | Two numeric columns, scatter. | A dual-axis `combo` implying one causes the other. |
-| Magnitude across two dimensions / cohorts | `heatmap` | Measure × two categoricals (incl. cohort × age). | Diverging colour scale for pure magnitude — use sequential; keep diverging for change-vs-zero. |
-| How do contributions bridge a start to an end? | `waterfall` | Sequential +/- components (MRR bridge, budget variance). | Bars not anchored; too many components (>~8) — group the small ones. |
-| Single-path stage drop-off | `funnel` | One linear process. | A branching process — that needs a Sankey (`flow`, proposed), not a funnel. |
-| Two measures, different units, shared x | `combo` | e.g. revenue $ + count. Bars = the measure of primary interest. | Two unrelated lines on two axes to imply correlation. |
-| The headline number | `kpi` | 1-6 measures, one row. **Always** with `delta-field` or a target. | A bare number with no comparison — near useless to an exec. |
-| Anything else / raw detail | `table` | Appendix backup. | Putting a >20-row table above the fold. |
+| How has this changed over time? | `trend` | Rate/percentage: explicit `y-zero: false`, units, comparison context; intervals/reference lines when material. Count/volume: zero-based. | Spaghetti; zero-based rate hides movement; tight scale lacks context |
+| How big across categories? | `comparison` | Sort in SQL; `labels: true` | Non-zero bar baseline; no order |
+| Who is top/bottom? | `ranking` | Sort in SQL; `labels: true` | Ranking when simple comparison is meant |
+| How far from plan/prior? | `deviation` | Pass signed gap; sort; `labels: true` | Showing two raw bars instead of gap |
+| Parts of a whole? | stacked bar (`comparison` + a `series` column) | `labels: true`; `show-total: true` | Pie (`composition` emits one for ≤3 parts); too many parts |
+| How is one value spread? | `distribution` | One numeric column | Category present; use boxplot |
+| Spread by group? | `boxplot` | Enough observations per group | Tiny n |
+| Do two values move together? | `relationship` | Scatter; describe association | Implied causation |
+| Magnitude across two dimensions? | `heatmap` | Sequential scale; diverging only for signed change | Diverging scale for pure magnitude |
+| Contributions bridge start to end? | `waterfall` | Short ordered categories; no unsupported `labels` | Too many components |
+| Single-path stage drop-off? | `funnel` | No `labels` (rejected); state the stage definitions | Branching process; use `flow` |
+| Two measures, different units? | `combo` | Index both to 100 at a shared start first; `combo` only when the raw units matter | Dual axis implying causation |
+| Headline tile? | `kpi` | Only when requested; delta or target | Bare number |
+| Repeated status? | `table` | value, target, spark, status/delta | Full chart per metric |
 
-## Reference-line and delta overrides that add executive context
+## Choose for the cognitive job
 
-- `target: 100000 | Annual goal | #198038` — a fixed line on the quantitative axis.
-- `event: 2025-06-01 | Price change | #b3261e` — a fixed line on the temporal axis.
-- `delta-field: change` + `delta-label: vs Q3` — the ▲/▼ badge on a `kpi`.
-- `delta-neutral: true` — when "up" isn't automatically good (e.g. churn, cost).
+- **Decision call or estimate distance?** If the reader needs ship/no-ship/inconclusive,
+  show the call directly and move interval detail to supporting evidence. Use intervals
+  when the estimate and uncertainty are themselves the decision input.
+- **Trajectory or snapshot?** Use a trend for timing, persistence, and inflections; use a
+  comparison for a small number of current categories.
+- **Contribution or raw levels?** Use deviation/waterfall for signed contribution to a
+  reference; use comparison bars when the task is simply comparing levels. Always name
+  zero/start/end and the reference.
+- **Association or causation?** A relationship chart supports co-movement only. State the
+  unresolved causal uncertainty unless the design identifies an effect.
+
+Useful context:
+
+- `target:` — fixed quantitative reference.
+- `event:` — dated reference line.
+- `series-color:` — pin only meaningful residual/reference series (multi-series `trend`/`area`).
+- `show-points: false` — dense trends.
+- `delta-neutral: true` — when up is not automatically good.

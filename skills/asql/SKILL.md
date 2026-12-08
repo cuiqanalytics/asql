@@ -1,6 +1,6 @@
 ---
 name: asql
-description: Use when the user asks for a dashboard, report, or chart built from SQL or a data file ("I want a dashboard that shows...", "build me a report on..."), or when writing/editing a .sql file meant to be built with the asql CLI tool. Covers asql's annotated-SQL `-- @` block syntax, chart intents, and the column-naming conventions the tool auto-detects.
+description: Use when the user asks for a dashboard, report, or chart built from SQL or a data file ("I want a dashboard that shows...", "build me a report on..."), when writing/editing a .sql file meant to be built with the asql CLI tool, or when exporting one with `asql export-markdown`. Covers asql's annotated-SQL `-- @` block syntax, chart intents, and the column-naming conventions the tool auto-detects.
 ---
 
 # Building asql Reports
@@ -37,7 +37,7 @@ controls and `layout: tabs` sections (dashboard), click-to-sort `table` columns
 (`lights`, `status`/`target`/`delta`/`spark` columns) on `table`/`kpi`, report/section
 metadata, shared setup SQL (`@setup`, so you're not repeating the same CTE in every
 block), parameterized builds (`--var`/`getvariable`/`{{ var.x }}`, one report per client or
-period), credentials/secrets, or theming — read `reference.md` in this skill's directory before guessing at
+period), credentials/secrets, Markdown export (`asql export-markdown`), or theming — read `reference.md` in this skill's directory before guessing at
 syntax.
 
 ## Minimal example
@@ -75,7 +75,7 @@ SELECT SUM(revenue) AS value FROM read_csv_auto('orders.csv');
 | `area` | Measure over time, filled | Same resolution as `trend`; multi-series stacks |
 | `comparison` | How a few categories compare on one measure | Vertical bars (≤5) / horizontal (6+), sorted by value |
 | `ranking` | Where an item sits in an ordered list (top/bottom-N) | Horizontal bars, kept in SQL row order |
-| `deviation` | Signed variance from a reference (vs plan, YoY) | Diverging bars around 0, green/red by sign — pass `actual - plan AS value` |
+| `deviation` | Signed variance from a reference (vs plan, YoY) | Diverging bars around 0, green/red by arithmetic sign (not good/bad) — pass `actual - plan AS value` |
 | `bullet` | Actual vs target vs bands (goal tracking) | Bar + tick over graded bands — needs `value` + `target`; `bands: 60, 80, 120` |
 | `slopegraph` | Before/after across categories (two periods) | One line per category between two x positions |
 | `bump` | Rank over time | One line per category on an inverted rank axis (asql ranks per period) |
@@ -113,11 +113,34 @@ column with many distinct values → measure) and finally from column order. Whe
 would plausibly guess wrong, name the columns explicitly rather than fighting it with
 overrides — it's cheaper.
 
+`ranking` keeps the query's row order, so end it with the `ORDER BY` viewers should see.
+For multi-series bars, order by the category key (or category total) first, then the series
+key.
+
+## Reader-facing semantics
+
+Rendering the right marks is not enough. Each card must make its measure, unit, population,
+time window, and comparison/reference recoverable from its title, subtitle, axes, legend,
+or one short footnote. Keep dates as real `DATE`/`TIMESTAMP` values when chronology
+matters (a string like `Week of 01 Dec` sorts as text). When a few periods play different
+roles, label the roles (`Latest week — 2026-09-28`, `Same week last year — 2025-09-29`)
+rather than showing bare dates.
+
+For a `deviation`, say what zero represents; for a `waterfall`, name the start, the end,
+and what each step means. `asql` owns these display slots; the `asql-exec` skill decides
+their stakeholder wording, the takeaway, and the report structure.
+
 ## Verify
 
 Always run `asql build` (or check the `asql preview` page) after writing or editing a
-report. A bad chart intent/column mismatch renders as a red diagnostic card with a message
-explaining what was detected, not a build failure — easy to miss if you don't look.
+report, then inspect the rendered output. Exit code 0 is not acceptance: a bad chart
+intent/column mismatch renders as a red diagnostic card, not a build failure.
+
+1. Scan every card, including collapsed sections and tabs, for diagnostic cards.
+2. Confirm every `@narrative` placeholder resolved and its values agree with the query.
+3. Check titles/subtitles, units, axes, legends, labels, table headers, category order,
+   and that the stated population/window/reference matches the query's grain.
+4. Exercise filters, sliders, tabs, sortable tables, and legend toggles when present.
 
 To sanity-check raw SQL without the report pipeline, `asql query <file>.sql` runs a flat
 `.sql` file and prints the rows as a table (`--format csv` for CSV). It ignores `-- @`

@@ -118,7 +118,8 @@ what they install:
 ./install-skills.sh --uninstall
 ```
 
-An existing copy of each skill is backed up before it's replaced. Restart Claude Code
+An existing copy of each skill is backed up to `skill-backups/` (next to the skills
+directory, so Claude Code doesn't load it as a second skill) before it's replaced. Restart Claude Code
 afterward. Then: *"build me a dashboard from sales.csv showing revenue by month"*.
 
 ---

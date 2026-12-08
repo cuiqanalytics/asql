@@ -54,7 +54,8 @@ line matching `-- @<type>` and running to the next such line or end of file.
   can be in only one of `filter`/`slider`/`slider-range`.
 - `filter-exclusive: <column>` drops the "All" option from that column's `filter` dropdown,
   forcing the browser's default first value. Same `;`/`,`-separated list shape as `filter`;
-  a column must also be listed in `filter` to have any effect.
+  a column must also be listed in `filter` to have any effect. See **Exclusive filters**
+  below for when you need it.
 
 ## Interactive filters (`-- filter:`, dashboard only)
 
@@ -73,7 +74,7 @@ column — the rest of the report is untouched.
 - The current selection is written to the URL hash (`#region=East`), so a filtered view
   is a shareable link and survives reload.
 - Multi-series charts also get automatic legend-click isolation (click a legend entry to
-  dim the others) — this is on by default whenever `series` resolves to >1 value, no
+  show only that series; the others are hidden) — this is on by default whenever `series` resolves to >1 value, no
   metadata needed.
 - `trend`/`area`/`scatter`/`bubble` charts can opt in to scroll-zoom + drag-pan with
   `-- zoom: xy` (or `x` / `y`). Off by default. See the `zoom` row in the overrides table.
@@ -84,6 +85,26 @@ column — the rest of the report is untouched.
   data-min..data-max. It writes one signal holding `"min..max"` and the chart's filter
   becomes a numeric range check instead of an equality check; the hash carries it as
   `#deal_size=300..12000`.
+
+### Exclusive filters
+
+"All" is a pass-through: it applies no predicate, so every row reaches the chart. That's
+right for a chart with one row per x, but a chart carrying one row per `(x, segment)` then
+shows every segment at once — as separate series if `@series` names the column, or as a
+zigzag line if it doesn't. Listing the column in `filter-exclusive` removes "All", so the
+chart always shows exactly one segment (the dropdown starts on the first value in sort
+order):
+
+```
+-- filter: segment
+-- filter-exclusive: segment
+```
+
+If viewers still need a pooled view, add it as a row in SQL: name it so it sorts first
+(`'(All)'` works, since `(` sorts before letters), and compute it as a real pooled
+aggregate (`SUM(num) / SUM(den)`), not an average of the per-segment values. A value present
+in one chart but not another leaves the other chart empty — there's no pass-through state
+to fall back on.
 
 ## `-- @setup` (runs once before every block's query; no card of its own)
 
@@ -136,6 +157,30 @@ cards.
 
 SELECT ...
 ```
+
+### Order, dates, and labels
+
+`ranking` and `deviation` bars, non-temporal `composition`, and multi-series bars draw
+categories in the order the query returns them, so end those queries with the `ORDER BY`
+viewers should see (multi-series: category key or category total first, then series key).
+`comparison` sorts by value itself.
+
+Keep a sortable value separate from its display label when formatting could change order.
+For a time axis, return a real `DATE`/`TIMESTAMP` and use `x-format`; strings such as
+`Week of 01 Dec 2025` sort as text. If a categorical axis intentionally represents time, use
+ISO `YYYY-MM-DD` labels and a chronological `ORDER BY`.
+
+Missing periods: don't `COALESCE(value, 0)` a period that has no data — it draws a fake
+drop to zero. Build a complete date spine (`generate_series(start, stop, INTERVAL 1 WEEK)`
+`LEFT JOIN` the data) so the axis is evenly spaced and an empty period stays NULL, and say
+in the subtitle why it's empty. Exclude an incomplete current period in SQL, or mark it with
+an `event:` line, so it doesn't read as a cliff.
+
+Titles and subtitles don't change the query, but they must expose enough to read the
+result: measure and unit, population, window, and comparison/reference. For `deviation`,
+say what zero represents; for `waterfall`, name the start, the end, and whether each step is
+a signed contribution or a total. Put chart-specific meaning on the card — an appendix
+glossary doesn't replace it.
 
 ### Explicit overrides
 
@@ -194,7 +239,7 @@ with them, hiding the decoration columns themselves from the table's header:
 | Column name | Effect |
 |---|---|
 | `value` or `metric` | The primary measure the other decorations attach to. Required for `status`/`target`/`delta` to have any effect on a `table`; on `kpi` this is just `@y`. |
-| `spark` or `sparkline` | An array-as-text column (e.g. a DuckDB `LIST` cast to text, `[1.0, 2.0, 3.0]`) → a small inline sparkline. Stays visible as its own column on `table`. |
+| `spark` or `sparkline` | An array-as-text column (e.g. `list(metric ORDER BY week) AS spark`, or a JSON string `'[1.0, 2.0, 3.0]'`) → a small inline sparkline. Stays visible as its own column on `table`. |
 | `status` | Text values `good`/`warn`/`bad` → a colored dot beside the value. Takes priority over `lights`. |
 | `target` | A numeric column → combines with `value` into a compact bullet-in-cell (fill bar + target tick), replacing the plain number. |
 | `delta` | A numeric column → a ▲/▼ badge after the value, same styling as `kpi`'s `delta-field`. On `kpi`, `delta-field` takes precedence if set; a bare `delta` column is used automatically otherwise. |
@@ -213,8 +258,9 @@ SELECT SUM(revenue) AS revenue, COUNT(*) AS orders FROM orders;
 -- Total revenue was {{ revenue }} across {{ orders }} orders.
 ```
 
-Same shape as `@chart`: metadata, one SQL statement, then a blank line, then the prose
-template as more `--`-prefixed lines (keeps the whole file valid SQL). `{{ column_name }}`
+Same shape as `@chart`: metadata, one SQL statement, then the prose template as more
+`--`-prefixed lines (keeps the whole file valid SQL). A blank line between the query and the
+prose is conventional but optional; a narrative with no prose renders an error card. `{{ column_name }}`
 substitutes a result column. The query must return exactly one row; an unknown `{{ key }}`
 or a multi-row result renders as an error card instead of breaking the report.
 
@@ -302,6 +348,9 @@ asql query query.sql                           # run a flat .sql file, print row
 asql query --format csv query.sql              # ...as CSV
 ```
 
+`asql build` caches query results next to the source (`.report.sql.cache.json`) and only
+re-runs a block whose SQL text changed; use `--fresh` when the underlying data changed.
+
 `asql query` runs a flat `.sql` file through DuckDB and prints the resulting rows. It
 ignores `-- @` blocks entirely, including `@setup`, so a report file that depends on setup
 views will error — point it at a scratch `.sql` or a self-contained query.
@@ -361,6 +410,25 @@ asql build --var client=acme --out out/acme.html report.sql
   once with the DuckDB CLI), libpq env vars (`PGHOST`/`PGPASSWORD` with
   `ATTACH '' AS pg (TYPE postgres)`), or `--var-env`.
 - **Don't put `CREATE SECRET` in `@setup`:** it currently breaks every chart after it.
+
+## Markdown export (`asql export-markdown`)
+
+```bash
+asql export-markdown report.sql                    # report.md + report_assets/
+asql export-markdown --out docs/ --var client=acme report.sql
+```
+
+For pasting a report into a Google Doc, Word file, wiki, or PR. Writes `<stem>.md` and
+`<stem>_assets/` next to the source (or in `--out`), where `<stem>` drops only the final
+extension. Prose, resolved narratives, KPIs, and tables stay Markdown text; each chart
+becomes an SVG and each `@image` is copied into the assets folder. It shares the build's
+query cache and takes `--fresh`, `--theme`, `--out`, `--var`, and `--var-env`.
+
+Charts need the external `vl-convert` binary (on `PATH`, or `ASQL_VL_CONVERT=<path>`); a
+report with no charts doesn't. The file is a static snapshot: filters and sliders export at
+their All state, and section grids/tabs flatten into source order. A block that fails (bad query, or a chart
+vl-convert couldn't render) becomes a bold error line in the Markdown — check for those
+the same way as diagnostic cards. Flags go before the file path.
 
 ## Viewing a built report (dashboard format)
 

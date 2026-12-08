@@ -3,7 +3,9 @@
 #
 # Copies skills/asql and skills/asql-exec into your Claude skills directory
 # (~/.claude/skills by default, or $CLAUDE_CONFIG_DIR/skills). Any existing
-# copy is backed up to <name>.bak-<timestamp> before it is replaced.
+# copy is backed up to skill-backups/<name>-<timestamp>, beside the skills
+# directory rather than inside it (Claude Code would load a backup as a second
+# skill). Backups left inside it by older installers are moved there too.
 #
 # Usage:
 #   ./install-skills.sh            install into the default location
@@ -50,11 +52,19 @@ fi
 
 mkdir -p "$dest"
 stamp=$(date +%Y%m%d%H%M%S)
+backups="$(cd "$dest/.." && pwd)/skill-backups"
 
 for s in $skills; do
+	for old in "$dest/$s".bak-*; do
+		[ -e "$old" ] || continue
+		mkdir -p "$backups"
+		mv "$old" "$backups/$s-${old##*.bak-}"
+		echo "moved old backup $old -> $backups/$s-${old##*.bak-}"
+	done
 	if [ -e "$dest/$s" ]; then
-		mv "$dest/$s" "$dest/$s.bak-$stamp"
-		echo "backed up existing $s -> $s.bak-$stamp"
+		mkdir -p "$backups"
+		mv "$dest/$s" "$backups/$s-$stamp"
+		echo "backed up existing $s -> $backups/$s-$stamp"
 	fi
 	cp -R "$src/$s" "$dest/$s"
 	echo "installed $s -> $dest/$s"
