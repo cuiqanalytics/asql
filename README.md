@@ -36,29 +36,30 @@ question; asql ships the answer, on your infrastructure.
 
 ## Install
 
-**Linux only for now.** Windows and macOS users: skip to **Docker**, below — native
-binaries for those platforms are planned but not yet available.
+**macOS and Linux** (Apple silicon, arm64 or x86-64):
 
 ```bash
 curl -fsSL https://www.asql.dev/install.sh | sh
 ```
 
-No root needed — unpacks to `~/.local/lib/asql` and links `asql` onto your `PATH` at
-`~/.local/bin/asql`. Re-running it later just replaces the previous install (upgrade in
-place).
+No root needed. It unpacks to `~/.local/lib/asql` and links `asql` at `~/.local/bin/asql`.
 
-Prefer to do it by hand, or on a machine without a `~/.local/bin`-on-PATH setup?
+**Windows** (x86-64), in PowerShell:
 
-```bash
-curl -fsSL https://github.com/cuiqanalytics/asql/releases/latest/download/asql-cli-linux-x86_64.tar.gz | tar xz
-cd asql-cli-linux-x86_64
-./asql --version
+```powershell
+irm https://www.asql.dev/install.ps1 | iex
 ```
 
-`./asql` is a tiny launcher that points asql at the bundled DuckDB library next to it,
-then hands off to `bin/asql`. **Use the launcher, not `bin/asql` directly**, and keep
-`bin/` intact — the binary needs `bin/libduckdb.so` to run. Put it on your `PATH`
-yourself in this path: `ln -s "$PWD/asql" ~/.local/bin/asql`.
+No admin rights needed. It unpacks to `%LOCALAPPDATA%\asql` and adds that folder to your user
+PATH.
+
+Re-run either command to upgrade in place.
+
+To install by hand instead, download the archive for your platform from the
+[latest release](https://github.com/cuiqanalytics/asql/releases/latest), check it against
+`SHA256SUMS`, unpack it anywhere and run `asql` from that folder. Keep the DuckDB library next
+to it: asql looks for it there. On macOS, clear the browser's quarantine flag first:
+`xattr -dr com.apple.quarantine asql-cli-macos-*`.
 
 Prefer a container? See **Docker**, next.
 
@@ -126,16 +127,15 @@ afterward. Then: *"build me a dashboard from sales.csv showing revenue by month"
 
 ## What's in the download
 
-`install.sh` and the release tarball both unpack the same payload (Docker's image only
-carries `bin/` — everything else here is reference material you're presumably already
-reading from this site):
+`install.sh`, `install.ps1` and the release archives all unpack the same payload (Docker's
+image carries only the binary and its DuckDB library):
 
 ```
-asql                  ← run this
-bin/asql              the binary
-bin/libduckdb.so      matching DuckDB build
-bin/DUCKDB_VERSION    that build's version tag, e.g. "v1.5.5" (cat it to check)
-install-skills.sh     install the Claude Code skills
+asql                  the binary (asql.exe on Windows)
+libduckdb.so          matching DuckDB build (libduckdb.dylib on macOS, libduckdb.dll on Windows)
+DUCKDB_VERSION        that build's version tag, e.g. "v1.5.6" (cat it to check)
+VERSION               the asql version
+install-skills.sh     install the Claude Code skills (install-skills.ps1 on Windows)
 TUTORIAL.md           QUICK_REFERENCE.md
 examples/             ready-to-build .sql reports
 themes/               drop-in CSS themes

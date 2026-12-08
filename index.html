@@ -69,20 +69,24 @@
 
       <div id="install" class="install" data-tabs>
         <div class="tabs" role="tablist" aria-label="Install method">
-          <button role="tab" id="tab-linux" aria-controls="pane-linux" aria-selected="true">Linux</button>
-          <button role="tab" id="tab-docker" aria-controls="pane-docker" aria-selected="false" tabindex="-1">Docker (macOS, Windows)</button>
+          <button role="tab" id="tab-linux" aria-controls="pane-linux" aria-selected="true">macOS &amp; Linux</button>
+          <button role="tab" id="tab-win" aria-controls="pane-win" aria-selected="false" tabindex="-1">Windows</button>
+          <button role="tab" id="tab-docker" aria-controls="pane-docker" aria-selected="false" tabindex="-1">Docker</button>
         </div>
         <div role="tabpanel" id="pane-linux" aria-labelledby="tab-linux" class="cmd">
           <code><span class="sigil" aria-hidden="true">$</span>curl -fsSL https://www.asql.dev/install.sh | sh</code>
           <button class="copy" data-copy="curl -fsSL https://www.asql.dev/install.sh | sh">Copy</button>
+        </div>
+        <div role="tabpanel" id="pane-win" aria-labelledby="tab-win" class="cmd" hidden>
+          <code><span class="sigil" aria-hidden="true">&gt;</span>irm https://www.asql.dev/install.ps1 | iex</code>
+          <button class="copy" data-copy="irm https://www.asql.dev/install.ps1 | iex">Copy</button>
         </div>
         <div role="tabpanel" id="pane-docker" aria-labelledby="tab-docker" class="cmd" hidden>
           <code><span class="sigil" aria-hidden="true">$</span>docker pull ghcr.io/cuiqanalytics/asql</code>
           <button class="copy" data-copy="docker pull ghcr.io/cuiqanalytics/asql">Copy</button>
         </div>
       </div>
-      <p class="install-note">Free. First dashboard in about 60 seconds. No account, no telemetry.</p>
-      <p class="install-note">Apple Silicon? The image is <code>linux/amd64</code> only: add <code>--platform linux/amd64</code>.</p>
+      <p class="install-note">Free. First dashboard in about 60 seconds. macOS and Linux on Apple silicon, arm64 or x86-64; Windows on x86-64, in PowerShell. No admin rights, no account, no telemetry.</p>
     </div>
 
     <figure class="chart-card" aria-label="A line chart of monthly revenue for three channels, Direct, Paid and Partner, all rising through 2025">
@@ -357,7 +361,9 @@
       <details><summary>Does asql need internet access or an account?</summary><p>No account and no telemetry, and builds run offline. Opening a dashboard is different: the page loads its charting library (Vega) from a public CDN, so the person viewing it needs internet access. Narrative reports draw their charts as inline SVG and only use the CDN to render math.</p></details>
       <details><summary>Where does my data go?</summary><p>Queries run in DuckDB on your machine or server, and nothing is sent to us. The query results are embedded in the <code>.html</code> file, which is what lets filters work without a server. Anyone who has the file can read those rows, so share it the way you'd share the data.</p></details>
       <details><summary>What data can it read?</summary><p>Anything DuckDB can: CSV, Parquet and JSON files, DuckDB databases, and Postgres or MySQL through DuckDB's extensions. Put the <code>ATTACH</code> or <code>INSTALL</code> in a <code>-- @setup</code> block and every chart in the report can use it.</p></details>
-      <details><summary>Does it run on macOS and Windows?</summary><p>The native binary is for Linux (x86-64). On macOS and Windows, use the Docker image: <code>docker pull ghcr.io/cuiqanalytics/asql</code>. On Apple Silicon, add <code>--platform linux/amd64</code>. <code>asql preview</code> isn't reachable from outside the container, so live preview needs the native install.</p></details>
+      <details><summary>Does it run on macOS and Windows?</summary><p>Yes. There are native builds for macOS and Linux (Apple silicon, arm64 or x86-64) and Windows (x86-64). On macOS and Linux, <code>install.sh</code> puts asql, its DuckDB library, the examples and the themes in <code>~/.local/lib/asql</code> and links <code>~/.local/bin/asql</code>. On Windows, <code>install.ps1</code> puts them in <code>%LOCALAPPDATA%\asql</code> and adds that folder to your PATH. Neither needs admin rights. The Docker image (<code>linux/amd64</code>) is still there for cron and CI; <code>asql preview</code> isn't reachable from outside the container, so use the native install for live preview.</p></details>
+      <details><summary>How do I upgrade or uninstall?</summary><p>To upgrade, run the install command again: it replaces the old version with the latest release. To uninstall on macOS or Linux, run <code>rm -rf ~/.local/lib/asql ~/.local/bin/asql</code>. On Windows, delete <code>%LOCALAPPDATA%\asql</code> and remove it from your user PATH. Your <code>.sql</code> files and reports are untouched.</p></details>
+      <details><summary>Can I install it by hand?</summary><p>Yes. Download the archive for your platform from the <a href="https://github.com/cuiqanalytics/asql/releases/latest">latest release</a>, check it against <code>SHA256SUMS</code>, unpack it anywhere and run <code>asql</code> from that folder. Keep the DuckDB library next to it: asql looks for it there. On macOS, a browser download is quarantined, so clear that first: <code>xattr -dr com.apple.quarantine asql-cli-macos-*</code>.</p></details>
       <details><summary>How is this different from a BI tool?</summary><p>There's no server to run and no seats to buy. A report is a <code>.sql</code> file in your repo, and the output is a static <code>.html</code> file anyone can open. You review changes with <code>git diff</code>, not in a vendor's UI.</p></details>
       <details><summary>Can I keep a report up to date?</summary><p>Yes. Run <code>asql build</code> from cron or CI, for example with the Docker image, and publish the file wherever you host static pages. <code>--var client=acme</code> builds one report per client or month from the same <code>.sql</code> file. Repeat builds skip queries that haven't changed.</p></details>
       <details><summary>Can I change how reports look?</summary><p>Yes. A theme is a small CSS file of variables for colors, fonts and the chart palette. Pass it with <code>--theme</code>. Five themes ship in <code>themes/</code>.</p></details>
@@ -373,7 +379,7 @@
   <div class="wrap footer-grid">
     <div>
       <p class="brand"><img src="brand/icon-asql.svg" alt="" width="28" height="28">asql</p>
-      <p class="footer-note">Write SQL. Get a dashboard. Linux binary and Docker image.</p>
+      <p class="footer-note">Write SQL. Get a dashboard. Linux, macOS and Windows.</p>
     </div>
     <div class="cmd">
       <code><span class="sigil" aria-hidden="true">$</span>curl -fsSL https://www.asql.dev/install.sh | sh</code>

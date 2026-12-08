@@ -1,4 +1,5 @@
 index.html
 images/
-dist/
+dist/*
+!dist/asql-cli-linux-x86_64.tar.gz
 .git
